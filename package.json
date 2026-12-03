@@ -16,6 +16,7 @@
 		"@salesforce/code-analyzer-engine-api": "0.43.0",
 		"@salesforce/code-analyzer-eslint-engine": "0.48.0",
 		"@salesforce/code-analyzer-flow-engine": "0.42.0",
+    "@salesforce/code-analyzer-flow-analyzer-engine": "file:../code-analyzer-core/packages/code-analyzer-flow-analyzer-engine",
 		"@salesforce/code-analyzer-pmd-engine": "0.48.0",
 		"@salesforce/code-analyzer-regex-engine": "0.41.0",
 		"@salesforce/code-analyzer-retirejs-engine": "0.40.0",
