@@ -97,6 +97,23 @@ describe('RulesAction tests', () => {
 		expect(writerCallHistory).toHaveLength(1);
 	});
 
+	it('Passes config-file parameter to config factory', async () => {
+		const configFile = 'my-config.json';
+		const configFactorySpy = vi.spyOn(defaultDependencies.configFactory, 'create');
+		const action = RulesAction.createAction(defaultDependencies);
+		const input: RulesInput = {
+			'rule-selector': ['all'],
+			'config-file': configFile
+		};
+
+		await action.execute(input);
+
+		expect(configFactorySpy).toHaveBeenCalledWith(
+			configFile,
+			expect.any(Object)
+		);
+	});
+
 	describe('Target/Workspace resolution', () => {
 		const originalCwd: string = process.cwd();
 		const baseDir: string = path.resolve(import.meta.dirname, '..', '..', '..');
@@ -203,7 +220,134 @@ describe('RulesAction tests', () => {
 
 			await action.execute(input);
 
+			expect(configFactorySpy).toHaveBeenCalledWith(undefined, {targetOrg: undefined, ruleSelectors: ['all']});
+		});
+
+		it('passes target-org through config when rule-selector is empty', async () => {
+			const targetOrg = 'my-test-org';
+			const configFactorySpy = vi.spyOn(defaultDependencies.configFactory, 'create');
+			const action = RulesAction.createAction(defaultDependencies);
+			const input: RulesInput = {
+				'rule-selector': [],
+				'target-org': targetOrg
+			};
+
+			await action.execute(input);
+
+			expect(configFactorySpy).toHaveBeenCalledWith(
+				undefined,
+				expect.objectContaining({
+					targetOrg: targetOrg
+				})
+			);
+		});
+
+		it('does not create cliOverrides when neither target-org nor rule-selector are provided', async () => {
+			const configFactorySpy = vi.spyOn(defaultDependencies.configFactory, 'create');
+			const action = RulesAction.createAction(defaultDependencies);
+			const input: RulesInput = {
+				'rule-selector': []
+			};
+
+			await action.execute(input);
+
 			expect(configFactorySpy).toHaveBeenCalledWith(undefined, undefined);
+		});
+
+		it('Passes flow-analyzer opt-in flag when rule-selector includes flow-analyzer', async () => {
+			const pluginsFactorySpy = vi.spyOn(defaultDependencies.pluginsFactory, 'create');
+			const action = RulesAction.createAction(defaultDependencies);
+			const input: RulesInput = {
+				'rule-selector': ['flow-analyzer']
+			};
+
+			await action.execute(input);
+
+			expect(pluginsFactorySpy).toHaveBeenCalledWith(true);
+		});
+
+		it('Passes flow-analyzer opt-in flag when rule-selector includes flow-analyzer with other selectors', async () => {
+			const pluginsFactorySpy = vi.spyOn(defaultDependencies.pluginsFactory, 'create');
+			const action = RulesAction.createAction(defaultDependencies);
+			const input: RulesInput = {
+				'rule-selector': ['eslint', 'flow-analyzer', 'pmd']
+			};
+
+			await action.execute(input);
+
+			expect(pluginsFactorySpy).toHaveBeenCalledWith(true);
+		});
+
+		it('Does not pass flow-analyzer opt-in flag when rule-selector does not include flow-analyzer', async () => {
+			const pluginsFactorySpy = vi.spyOn(defaultDependencies.pluginsFactory, 'create');
+			const action = RulesAction.createAction(defaultDependencies);
+			const input: RulesInput = {
+				'rule-selector': ['eslint']
+			};
+
+			await action.execute(input);
+
+			expect(pluginsFactorySpy).toHaveBeenCalledWith(false);
+		});
+
+		it('Does not pass flow-analyzer opt-in flag when multiple rule-selectors do not include flow-analyzer', async () => {
+			const pluginsFactorySpy = vi.spyOn(defaultDependencies.pluginsFactory, 'create');
+			const action = RulesAction.createAction(defaultDependencies);
+			const input: RulesInput = {
+				'rule-selector': ['eslint', 'pmd', 'retire-js']
+			};
+
+			await action.execute(input);
+
+			expect(pluginsFactorySpy).toHaveBeenCalledWith(false);
+		});
+
+		it('Does not pass flow-analyzer opt-in flag when rule-selector is empty', async () => {
+			const pluginsFactorySpy = vi.spyOn(defaultDependencies.pluginsFactory, 'create');
+			const action = RulesAction.createAction(defaultDependencies);
+			const input: RulesInput = {
+				'rule-selector': []
+			};
+
+			await action.execute(input);
+
+			expect(pluginsFactorySpy).toHaveBeenCalledWith(false);
+		});
+
+		it('Passes flow-analyzer opt-in flag with capitalized flow-analyzer selector', async () => {
+			const pluginsFactorySpy = vi.spyOn(defaultDependencies.pluginsFactory, 'create');
+			const action = RulesAction.createAction(defaultDependencies);
+			const input: RulesInput = {
+				'rule-selector': ['Flow-Analyzer']
+			};
+
+			await action.execute(input);
+
+			expect(pluginsFactorySpy).toHaveBeenCalledWith(true);
+		});
+
+		it('Passes flow-analyzer opt-in flag with uppercase flow-analyzer selector', async () => {
+			const pluginsFactorySpy = vi.spyOn(defaultDependencies.pluginsFactory, 'create');
+			const action = RulesAction.createAction(defaultDependencies);
+			const input: RulesInput = {
+				'rule-selector': ['FLOW-ANALYZER']
+			};
+
+			await action.execute(input);
+
+			expect(pluginsFactorySpy).toHaveBeenCalledWith(true);
+		});
+
+		it('Does not pass flow-analyzer opt-in flag when rule-selector is all', async () => {
+			const pluginsFactorySpy = vi.spyOn(defaultDependencies.pluginsFactory, 'create');
+			const action = RulesAction.createAction(defaultDependencies);
+			const input: RulesInput = {
+				'rule-selector': ['all']
+			};
+
+			await action.execute(input);
+
+			expect(pluginsFactorySpy).toHaveBeenCalledWith(false);
 		});
 	});
 

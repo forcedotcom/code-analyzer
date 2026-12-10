@@ -9,7 +9,7 @@ describe('EnginePluginsFactoryImpl', () => {
 		const pluginsFactory = new EnginePluginsFactoryImpl();
 		const enginePlugins = pluginsFactory.create();
 
-		expect(enginePlugins).toHaveLength(9);
+		expect(enginePlugins).toHaveLength(8);
 		expect(enginePlugins[0].getAvailableEngineNames()).toEqual(['eslint']);
 		expect(enginePlugins[1].getAvailableEngineNames()).toEqual(['pmd', 'cpd']);
 		expect(enginePlugins[2].getAvailableEngineNames()).toEqual(['retire-js']);
@@ -18,10 +18,9 @@ describe('EnginePluginsFactoryImpl', () => {
 		expect(enginePlugins[5].getAvailableEngineNames()).toEqual(['sfge']);
 		expect(enginePlugins[6].getAvailableEngineNames()).toEqual(['apexguru']);
 		expect(enginePlugins[7].getAvailableEngineNames()).toEqual(['uibundle']);
-		expect(enginePlugins[8].getAvailableEngineNames()).toEqual(['flow-analyzer']);
 	});
 
-	describe('flow-analyzer without a target org', () => {
+	describe('flow-analyzer opt-in', () => {
 		let core: CodeAnalyzer;
 		let errorLogs: LogEvent[];
 
@@ -33,11 +32,8 @@ describe('EnginePluginsFactoryImpl', () => {
 					errorLogs.push(event);
 				}
 			});
-			// Only load the lightweight regex engine alongside flow-analyzer to keep this test fast.
-			const plugins = new EnginePluginsFactoryImpl().create().filter(p => {
-				const names = p.getAvailableEngineNames();
-				return names.includes('regex') || names.includes('flow-analyzer');
-			});
+			// Only load the lightweight regex engine to keep this test fast.
+			const plugins = new EnginePluginsFactoryImpl().create().filter(p => p.getAvailableEngineNames().includes('regex'));
 			for (const plugin of plugins) {
 				await core.addEnginePlugin(plugin);
 			}
@@ -48,17 +44,21 @@ describe('EnginePluginsFactoryImpl', () => {
 			const ruleSelection = await core.selectRules(['regex'], {workspace});
 			const results = await core.run(ruleSelection, {workspace});
 
-			expect(core.getEngineNames()).toContain('flow-analyzer');
+			expect(core.getEngineNames()).not.toContain('flow-analyzer');
 			expect(results.getViolations().filter(v => v.getRule().getEngineName() === 'flow-analyzer')).toEqual([]);
 			expect(errorLogs).toEqual([]);
 		});
 
-		it('offers no rules instead of an engine error', async () => {
-			const workspace = await core.createWorkspace([WORKSPACE_WITH_FLOW]);
-			const ruleSelection = await core.selectRules(['flow-analyzer'], {workspace});
-
-			expect(ruleSelection.getCount()).toEqual(0);
-			expect(errorLogs).toEqual([]);
+		it('uses the Salesforce CLI default org when Flow Analyzer is selected', async () => {
+			vi.stubEnv('SF_TARGET_ORG', 'default-flow-org');
+			try {
+				const flowAnalyzer = new EnginePluginsFactoryImpl().create(true).at(-1)!;
+				expect(flowAnalyzer.getAvailableEngineNames()).toEqual(['flow-analyzer']);
+				await core.addEnginePlugin(flowAnalyzer);
+				expect(core.getEngineConfig('flow-analyzer')).toMatchObject({target_org: 'default-flow-org'});
+			} finally {
+				vi.unstubAllEnvs();
+			}
 		});
 	});
 });

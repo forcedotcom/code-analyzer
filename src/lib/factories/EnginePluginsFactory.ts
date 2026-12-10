@@ -28,8 +28,7 @@ export class EnginePluginsFactoryImpl implements EnginePluginsFactory {
 
 		// Flow Analyzer is opt-in: only load if explicitly requested
 		if (includeFlowAnalyzer) {
-			// eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
-			engines.push(FlowAnalyzerEngineModule.createEnginePlugin() as EnginePlugin);
+			engines.push(FlowAnalyzerEngineModule.createEnginePlugin());
 		}
 
 		return engines;
