@@ -182,7 +182,7 @@ describe('RunAction tests', () => {
 		try {
 			await action.execute(input);
 		} catch (e) {
-			thrownError = e;
+			thrownError = e as Error;
 		}
 		expect(thrownError).toBeInstanceOf(SfError);
 		expect((thrownError as SfError).message).toContain(SeverityLevel[sev]);
@@ -620,7 +620,46 @@ describe('RunAction tests', () => {
 
 				await action.execute(input);
 
-				expect(configFactorySpy).toHaveBeenCalledWith(undefined, undefined);
+				expect(configFactorySpy).toHaveBeenCalledWith(undefined, {noSuppressions: undefined, targetOrg: undefined, ruleSelectors: ['all']});
+			});
+
+			it('Passes flow-analyzer opt-in flag when rule-selector includes flow-analyzer', async () => {
+				const pluginsFactorySpy = vi.spyOn(dependencies.pluginsFactory, 'create');
+				const input: RunInput = {
+					'rule-selector': ['flow-analyzer'],
+					'workspace': ['.'],
+					'output-file': []
+				};
+
+				await action.execute(input);
+
+				expect(pluginsFactorySpy).toHaveBeenCalledWith(true);
+			});
+
+			it('Does not pass flow-analyzer opt-in flag when rule-selector does not include flow-analyzer', async () => {
+				const pluginsFactorySpy = vi.spyOn(dependencies.pluginsFactory, 'create');
+				const input: RunInput = {
+					'rule-selector': ['eslint'],
+					'workspace': ['.'],
+					'output-file': []
+				};
+
+				await action.execute(input);
+
+				expect(pluginsFactorySpy).toHaveBeenCalledWith(false);
+			});
+
+			it('Does not pass flow-analyzer opt-in flag when rule-selector is empty', async () => {
+				const pluginsFactorySpy = vi.spyOn(dependencies.pluginsFactory, 'create');
+				const input: RunInput = {
+					'rule-selector': [],
+					'workspace': ['.'],
+					'output-file': []
+				};
+
+				await action.execute(input);
+
+				expect(pluginsFactorySpy).toHaveBeenCalledWith(false);
 			});
 		});
 	});
